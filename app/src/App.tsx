@@ -1,30 +1,33 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Nav } from './components/Nav';
 import { configured, neon } from './lib/neon';
 import { ensureProfile } from './lib/api';
+import { StoreProvider, type Me } from './lib/store';
 import SignIn from './pages/SignIn';
-import Home from './pages/Home';
-import LearnerPage from './pages/LearnerPage';
+import Journey from './pages/Journey';
+import Story from './pages/Story';
+import Subject from './pages/Subject';
+import AddMarks from './pages/AddMarks';
 import MarksPage from './pages/MarksPage';
-
-export type Me = { id: string; name: string };
+import Family from './pages/Family';
 
 function Shell({ me }: { me: Me }) {
   return (
-    <>
-      <header className="top">
-        <Link to="/" className="brand">My School Journey</Link>
-        <button className="link" onClick={() => neon.auth.signOut()}>Sign out</button>
-      </header>
+    <StoreProvider me={me}>
       <main>
         <Routes>
-          <Route path="/" element={<Home me={me} />} />
-          <Route path="/learner/:id" element={<LearnerPage />} />
-          <Route path="/learner/:id/marks/:enrolmentId/:term" element={<MarksPage />} />
+          <Route path="/" element={<Journey />} />
+          <Route path="/story" element={<Story />} />
+          <Route path="/subject/:subjectId" element={<Subject />} />
+          <Route path="/add" element={<AddMarks />} />
+          <Route path="/marks/:enrolmentId/:term" element={<MarksPage />} />
+          <Route path="/family" element={<Family />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>
-    </>
+      <Nav />
+    </StoreProvider>
   );
 }
 

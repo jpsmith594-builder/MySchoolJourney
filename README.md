@@ -2,7 +2,7 @@
 
 An app that helps a learner tell the story of their school years. Term results are typed in, and become charts, strengths, focus areas, patterns and career ideas, with extramurals alongside. A copy of each report card can be kept for the record. Parents are the usual buyers, learners are the daily users.
 
-Status: first version. The database is on Neon and tested, and the web app can sign in, add learners and school years, enter term marks and show the My Story chart.
+Status: working first version. The database is on Neon and tested. The web app has the Journey, Add marks, My story and Subject story screens, styled like the original designs.
 
 ## Repo layout
 
@@ -12,6 +12,7 @@ Status: first version. The database is on Neon and tested, and the web app can s
 | `app/` | The phone-first web app (Vite, React). See `app/README.md` |
 | `db/tests/` | Tests that run the migrations on a plain Postgres |
 | `docs/data-model.md` | The data model explained: decisions, CAPS coverage, queries for each screen, open questions |
+| `docs/deploy-netlify.md` | How to put the app online, and the iPhone sign-in check |
 | `docs/neon-setup.md` | How to create and migrate the Neon project |
 
 ## Running the database tests

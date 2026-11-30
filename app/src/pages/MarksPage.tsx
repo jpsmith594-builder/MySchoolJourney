@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Header } from '../components/Header';
 import { addExtraSubject, listEnrolments, loadTerm, saveTerm, subjectsForGrade } from '../lib/api';
+import { useStore } from '../lib/store';
 import type { Enrolment, MarkRow, Subject } from '../lib/types';
 
 export default function MarksPage() {
-  const { id = '', enrolmentId = '', term: termParam = '1' } = useParams();
+  const { enrolmentId = '', term: termParam = '1' } = useParams();
   const term = Number(termParam);
   const navigate = useNavigate();
+  const { learner, reload } = useStore();
+  const id = learner?.id ?? '';
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [rows, setRows] = useState<MarkRow[]>([]);
@@ -15,6 +19,7 @@ export default function MarksPage() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    if (!id) return;
     (async () => {
       try {
         const e = (await listEnrolments(id)).find((x) => x.id === enrolmentId);
@@ -51,16 +56,15 @@ export default function MarksPage() {
     const bad = rows.find((r) => r.value.trim() !== '' && !(Number(r.value) >= 0 && Number(r.value) <= 100));
     if (bad) { setError(`${bad.subject.name}: enter a mark between 0 and 100.`); return; }
     setBusy(true); setError('');
-    try { await saveTerm(id, enrolmentId, term, rows); navigate(`/learner/${id}`); }
+    try { await saveTerm(id, enrolmentId, term, rows); await reload(); navigate('/story'); }
     catch (err) { setError((err as Error).message); setBusy(false); }
   }
 
   if (!enrolment) return error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>;
   return (
     <>
-      <p><Link to={`/learner/${id}`}>‹ Back</Link></p>
-      <h1>Term {term} marks</h1>
-      <p className="muted">{enrolment.calendar_year} · Grade {enrolment.grade}. Enter each mark as a percentage.</p>
+      <Header title={`Term ${term} marks`} back="/add" />
+      <p className="muted">{learner?.first_name} · {enrolment.calendar_year} · Grade {enrolment.grade}. Enter each mark as a percentage.</p>
 
       {loaded && rows.length === 0 && <p className="muted">No subjects yet. Pick them below.</p>}
       <div className="card">

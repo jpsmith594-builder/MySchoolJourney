@@ -4,13 +4,15 @@ Phone-first web app (Vite, React, TypeScript). It talks straight to Neon: Neon A
 
 ## What works so far
 
-- Create an account and sign in
-- Add a learner (first name only)
-- Add school years (grade and year), enter term marks for any subject on the CAPS list, or add your own subject
-- "My story" chart of term averages with and without Life Orientation, filterable to one year
-- Subjects carry over from the previous term so they are only picked once
+Four tabs, styled like the original screen designs:
 
-Not built yet: subject story, career pointers, extramurals, report card copies, learner logins, subscriptions.
+- **Journey:** the school years as a timeline, with the current year, term average, change since last term, strongest and focus subjects, and the years ahead
+- **Add marks:** pick a year and a term, enter each mark, add subjects from the full CAPS list or your own
+- **My story:** the dark "story so far" card, term bars, where you shine and where to focus, most improved, and a pattern finder (for example "Term 3 dipped in Grade 8 and Grade 9, but held up in Grade 10"), with an All years or one-grade filter
+- **Subject story:** tap a subject to see its marks term by term, the change since last term, best mark, and its own pattern
+- **Family:** switch between learners, add a learner, sign out
+
+Not built yet: career pointers, extramurals and goal lines, report card copies, learner logins, subscriptions.
 
 ## Run it on Windows
 
@@ -37,9 +39,9 @@ If sign-in fails with a "not allowed" or origin error, add `http://localhost:517
 
 `db/migrations/20261130000000_current_user_id_neon.sql` makes the security rules read the signed-in user from Neon's own function. Run it once in the Neon SQL Editor, the same way as the other three.
 
-## Deploying later
+## Deploying
 
-`npm run build` produces a static `dist/` folder that Netlify can host. Add the two variables in Netlify, and add the site address to Neon Auth's trusted origins.
+See `docs/deploy-netlify.md`.
 
 ## Known risks to check on the real project
 

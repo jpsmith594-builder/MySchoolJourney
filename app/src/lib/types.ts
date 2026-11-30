@@ -17,3 +17,12 @@ export type TermAverage = {
   subjects_counted: number;
 };
 export type MarkRow = { subject: Subject; value: string };
+export type Mark = {
+  calendar_year: number;
+  grade: number;
+  term: number;
+  subject_id: number;
+  subject_name: string;
+  mark_percent: number;
+  change_since_previous_term: number | null;
+};

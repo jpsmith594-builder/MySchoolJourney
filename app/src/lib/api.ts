@@ -1,5 +1,5 @@
 import { neon } from './neon';
-import type { Enrolment, Learner, MarkRow, Subject, TermAverage } from './types';
+import type { Enrolment, Learner, Mark, MarkRow, Subject, TermAverage } from './types';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -122,4 +122,17 @@ export async function saveTerm(learnerId: string, enrolmentId: string, term: num
       { onConflict: 'term_result_id,subject_id' },
     ),
   );
+}
+
+// Every recorded mark for a learner, with its year, grade and term. A learner has a few hundred
+// at most, so the screens fetch once and work out the story in the browser.
+export async function allMarks(learnerId: string): Promise<Mark[]> {
+  return check(
+    await neon
+      .from('subject_term_marks')
+      .select('calendar_year, grade, term, subject_id, subject_name, mark_percent, change_since_previous_term')
+      .eq('learner_id', learnerId)
+      .order('calendar_year')
+      .order('term'),
+  ) as Mark[];
 }
