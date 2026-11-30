@@ -2,13 +2,14 @@
 
 An app that helps a learner tell the story of their school years. Term results are typed in, and become charts, strengths, focus areas, patterns and career ideas, with extramurals alongside. A copy of each report card can be kept for the record. Parents are the usual buyers, learners are the daily users.
 
-Status: design stage. The database is designed and tested, the screens exist as mock-ups, and there is no app code yet.
+Status: first version. The database is on Neon and tested, and the web app can sign in, add learners and school years, enter term marks and show the My Story chart.
 
 ## Repo layout
 
 | Path | What it is |
 |---|---|
 | `db/migrations/` | The database: schema and security rules, the CAPS subject list, and the grants |
+| `app/` | The phone-first web app (Vite, React). See `app/README.md` |
 | `db/tests/` | Tests that run the migrations on a plain Postgres |
 | `docs/data-model.md` | The data model explained: decisions, CAPS coverage, queries for each screen, open questions |
 | `docs/neon-setup.md` | How to create and migrate the Neon project |

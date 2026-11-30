@@ -90,6 +90,19 @@ do $$ begin
 end $$;
 reset role;
 delete from profiles where id='newcomer';
+-- N. On Neon the caller comes from auth.user_id(); it wins over the claims setting
+begin;
+create schema auth;
+create function auth.user_id() returns text language sql stable as $f$ select 'from_auth_schema'::text $f$;
+grant usage on schema auth to authenticated;
+grant execute on function auth.user_id() to authenticated;
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub','from_claims')::text, true);
+do $$ begin
+  assert current_user_id()='from_auth_schema', 'N1 auth.user_id() should be used when it exists';
+  raise notice 'N ok: current_user_id() uses auth.user_id() when it exists';
+end $$;
+rollback;
 insert into learners(id,first_name,created_by) values ('aaaaaaaa-0000-0000-0000-000000000002','Other',:parent2);
 insert into enrolments(id,learner_id,calendar_year,grade) values ('e0000000-0000-0000-0000-000000000020','aaaaaaaa-0000-0000-0000-000000000002',2026,10);
 insert into term_results(id,learner_id,enrolment_id,term) values ('b0000000-0000-0000-0000-000000000020','aaaaaaaa-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000020',1);
