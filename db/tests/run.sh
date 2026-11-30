@@ -8,7 +8,7 @@ DB="${TEST_DB:-journal_test}"
 P="psql -v ON_ERROR_STOP=1 -q"
 
 $P -d postgres -c "drop database if exists $DB" -c "create database $DB" 2>&1 | grep -v NOTICE || true
-$P -d "$DB" -c "create role authenticated nologin" 2>&1 | grep -v NOTICE || true
+$P -d "$DB" -c "do \$\$ begin if not exists (select from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if; end \$\$" 
 for f in "$here"/../migrations/*.sql; do
   $P -d "$DB" -f "$f"
 done

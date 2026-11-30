@@ -94,8 +94,9 @@ delete from profiles where id='newcomer';
 begin;
 create schema auth;
 create function auth.user_id() returns text language sql stable as $f$ select 'from_auth_schema'::text $f$;
-grant usage on schema auth to authenticated;
-grant execute on function auth.user_id() to authenticated;
+revoke all on schema auth from public;
+revoke execute on function auth.user_id() from public;
+-- the signed-in role gets no access to the auth schema at all
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub','from_claims')::text, true);
 do $$ begin
