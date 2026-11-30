@@ -27,13 +27,8 @@ language sql stable as $$
   select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')
 $$;
 
--- The Data API runs queries as this role. Neon creates it when the Data API is enabled;
--- this keeps the migration runnable on a plain Postgres too.
-do $$ begin
-  if not exists (select from pg_roles where rolname = 'authenticated') then
-    create role authenticated nologin;
-  end if;
-end $$;
+-- The Data API runs queries as the role `authenticated`. Neon creates it when you enable the Data API,
+-- so enable the Data API BEFORE running these migrations. (The test script creates it for plain Postgres.)
 
 -- ---------------------------------------------------------------------
 -- People and access

@@ -6,8 +6,9 @@ The database lives in `db/migrations/`. Applying those three files creates the t
 
 1. **Create the project** at neon.com. Pick the Frankfurt region (the closest to South Africa that Neon offers). Keep the default branch, `main`.
 2. **Turn on Neon Auth** (Auth tab) and **the Data API** (Data API tab). Enable email and password sign-in, and Google if you want it. Keep email verification on.
-3. **Copy the connection string** from the Connect dialog (the direct one, not the pooled one, for migrations).
-4. **Apply the migrations** from this repo, in file order:
+3. **Do this before the migrations:** the Data API must be enabled first, because enabling it creates the `authenticated` role the security rules refer to.
+4. **Copy the connection string** from the Connect dialog (the direct one, not the pooled one, for migrations).
+5. **Apply the migrations** from this repo, in file order:
    ```bash
    for f in db/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"; done
    ```
