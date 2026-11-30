@@ -1,6 +1,7 @@
 -- =====================================================================
 -- My School Journey: data model v0.2 (draft)
--- Target: Postgres 15+ on Supabase (uses auth.users, auth.uid(), storage.*)
+-- Target: Postgres 15+ on Neon (Data API). Sign-in ids are text and come from current_user_id(),
+-- so any JWT-based auth that sets request.jwt.claims works.
 -- Run order: schema.sql, then seed.sql
 --
 -- v0.2 changes: marks can never be hidden from guardians (and every change is logged),
@@ -19,13 +20,29 @@ begin
   return new;
 end $$;
 
+-- The signed-in user's id, from the JWT claims the Data API sets for each request.
+-- This is the only place that knows where the id comes from.
+create or replace function current_user_id() returns text
+language sql stable as $$
+  select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')
+$$;
+
+-- The Data API runs queries as this role. Neon creates it when the Data API is enabled;
+-- this keeps the migration runnable on a plain Postgres too.
+do $$ begin
+  if not exists (select from pg_roles where rolname = 'authenticated') then
+    create role authenticated nologin;
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------------
 -- People and access
 -- ---------------------------------------------------------------------
 
--- One row per sign-in (parent or learner). Create it from an auth.users trigger.
+-- One row per sign-in (parent or learner). The app inserts it on first sign-in (policy profiles_own).
+-- id is the auth provider's user id (text), so there is no foreign key into the auth schema.
 create table profiles (
-  id           uuid primary key references auth.users(id) on delete cascade,
+  id           text primary key,
   display_name text not null,
   role         text not null check (role in ('parent', 'learner')),
   created_at   timestamptz not null default now()
@@ -35,9 +52,9 @@ create table profiles (
 -- Data minimisation: first name only. No surname, ID number or date of birth.
 create table learners (
   id                uuid primary key default gen_random_uuid(),
-  user_id           uuid unique references profiles(id) on delete set null,
+  user_id           text unique references profiles(id) on delete set null,
   first_name        text not null,
-  created_by        uuid not null references profiles(id),
+  created_by        text not null references profiles(id),
   share_extramurals boolean not null default true,  -- guardians see extramurals unless the learner turns it off
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
@@ -46,7 +63,7 @@ create table learners (
 -- Which parents or guardians can see (and optionally edit) a learner.
 create table learner_guardians (
   learner_id   uuid not null references learners(id) on delete cascade,
-  guardian_id  uuid not null references profiles(id) on delete cascade,
+  guardian_id  text not null references profiles(id) on delete cascade,
   relationship text not null default 'parent' check (relationship in ('parent', 'guardian', 'other')),
   can_edit     boolean not null default true,
   created_at   timestamptz not null default now(),
@@ -57,7 +74,7 @@ create table learner_guardians (
 create table consents (
   id             uuid primary key default gen_random_uuid(),
   learner_id     uuid not null references learners(id) on delete cascade,
-  guardian_id    uuid not null references profiles(id),
+  guardian_id    text not null references profiles(id),
   purpose        text not null check (purpose in ('store_results', 'store_report_copies', 'career_insights', 'learner_account')),
   policy_version text not null,
   granted_at     timestamptz not null default now(),
@@ -67,7 +84,7 @@ create table consents (
 -- Access helpers used by every policy below.
 create or replace function is_learner_self(p_learner uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from learners l where l.id = p_learner and l.user_id = auth.uid());
+  select exists (select 1 from learners l where l.id = p_learner and l.user_id = current_user_id());
 $$;
 
 create or replace function is_guardian(p_learner uuid, p_need_edit boolean default false) returns boolean
@@ -75,7 +92,7 @@ language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from learner_guardians g
     where g.learner_id = p_learner
-      and g.guardian_id = auth.uid()
+      and g.guardian_id = current_user_id()
       and (not p_need_edit or g.can_edit)
   );
 $$;
@@ -211,7 +228,7 @@ create table subject_marks (
   reported_name     text,                      -- what the report called it, if different
   mark_percent      numeric(5,2) check (mark_percent between 0 and 100),
   achievement_level smallint check (achievement_level between 1 and 7),  -- primary reports often show levels
-  entered_by        uuid default auth.uid() references profiles(id) on delete set null,
+  entered_by        text default current_user_id() references profiles(id) on delete set null,
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
   foreign key (term_result_id, learner_id) references term_results(id, learner_id) on delete cascade,
@@ -230,7 +247,7 @@ create table mark_audit (
   new_mark_percent      numeric(5,2),
   old_achievement_level smallint,
   new_achievement_level smallint,
-  changed_by            uuid,
+  changed_by            text,
   changed_at            timestamptz not null default now()
 );
 
@@ -241,7 +258,7 @@ begin
     insert into mark_audit (learner_id, term_result_id, subject_id, action,
                             new_mark_percent, new_achievement_level, changed_by)
     values (new.learner_id, new.term_result_id, new.subject_id, 'insert',
-            new.mark_percent, new.achievement_level, auth.uid());
+            new.mark_percent, new.achievement_level, current_user_id());
     return new;
   elsif tg_op = 'UPDATE' then
     if (old.mark_percent, old.achievement_level, old.subject_id)
@@ -251,7 +268,7 @@ begin
                               old_achievement_level, new_achievement_level, changed_by)
       values (new.learner_id, new.term_result_id, new.subject_id, 'update',
               old.mark_percent, new.mark_percent,
-              old.achievement_level, new.achievement_level, auth.uid());
+              old.achievement_level, new.achievement_level, current_user_id());
     end if;
     return new;
   else
@@ -260,7 +277,7 @@ begin
       insert into mark_audit (learner_id, term_result_id, subject_id, action,
                               old_mark_percent, old_achievement_level, changed_by)
       values (old.learner_id, old.term_result_id, old.subject_id, 'delete',
-              old.mark_percent, old.achievement_level, auth.uid());
+              old.mark_percent, old.achievement_level, current_user_id());
     end if;
     return old;
   end if;
@@ -304,7 +321,7 @@ create table report_attachments (
                  ('application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic')),
   size_bytes   integer not null check (size_bytes > 0 and size_bytes <= 10485760),  -- 10 MB
   note         text,
-  uploaded_by  uuid default auth.uid() references profiles(id) on delete set null,
+  uploaded_by  text default current_user_id() references profiles(id) on delete set null,
   uploaded_at  timestamptz not null default now(),
   foreign key (enrolment_id, learner_id) references enrolments(id, learner_id) on delete cascade,
   check (storage_path like learner_id::text || '/%')
@@ -481,28 +498,28 @@ alter table learner_guardians enable row level security;
 alter table consents          enable row level security;
 
 create policy profiles_own on profiles for all
-  using (id = auth.uid()) with check (id = auth.uid());
+  using (id = current_user_id()) with check (id = current_user_id());
 
 create policy learners_select on learners for select
-  using (created_by = auth.uid() or can_access_learner(id));
+  using (created_by = current_user_id() or can_access_learner(id));
 create policy learners_insert on learners for insert
-  with check (created_by = auth.uid()
-              and exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'parent'));
+  with check (created_by = current_user_id()
+              and exists (select 1 from profiles p where p.id = current_user_id() and p.role = 'parent'));
 create policy learners_update on learners for update
   using (can_edit_learner(id)) with check (can_edit_learner(id));
 create policy learners_delete on learners for delete
   using (is_guardian(id, true));   -- erasure request
 
 create policy guardians_select on learner_guardians for select
-  using (guardian_id = auth.uid() or can_access_learner(learner_id));
+  using (guardian_id = current_user_id() or can_access_learner(learner_id));
 create policy guardians_write on learner_guardians for all
   using (is_guardian(learner_id, true)) with check (is_guardian(learner_id, true));
 
 create policy consents_select on consents for select using (is_guardian(learner_id));
 create policy consents_insert on consents for insert
-  with check (guardian_id = auth.uid() and is_guardian(learner_id));
+  with check (guardian_id = current_user_id() and is_guardian(learner_id));
 create policy consents_update on consents for update
-  using (guardian_id = auth.uid() and is_guardian(learner_id));
+  using (guardian_id = current_user_id() and is_guardian(learner_id));
 
 -- The record: learner and guardians can read and add or correct; only guardians can delete.
 do $$
@@ -587,22 +604,10 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- Storage: private bucket for report card copies, 10 MB limit, PDF and images only.
--- Object path is <learner_id>/<attachment_id>.<ext>, so the first folder is the learner.
--- Deleting a file: delete the row in report_attachments, then remove the object through the
--- Storage API (not by SQL), because the file itself lives outside Postgres.
+-- Report card copies: the file lives in object storage (S3-style), not in Postgres.
+-- report_attachments holds the row (path, mime type, size, learner); row level security on that
+-- table decides who may see it. The server issues a short-lived signed URL only after it has read
+-- the row with the signed-in user's token, so no row visible means no file. Object path is
+-- <learner_id>/<attachment_id>.<ext>. Keep the bucket private, 10 MB, PDF and images only.
+-- Deleting: delete the row (guardians only), then remove the object using the storage credentials.
 -- ---------------------------------------------------------------------
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('report-attachments', 'report-attachments', false, 10485760,
-        array['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'])
-on conflict (id) do nothing;
-
-create policy attachments_select on storage.objects for select to authenticated
-  using (bucket_id = 'report-attachments'
-         and can_access_learner(((storage.foldername(name))[1])::uuid));
-create policy attachments_insert on storage.objects for insert to authenticated
-  with check (bucket_id = 'report-attachments'
-              and can_edit_learner(((storage.foldername(name))[1])::uuid));
-create policy attachments_delete on storage.objects for delete to authenticated
-  using (bucket_id = 'report-attachments'
-         and is_guardian(((storage.foldername(name))[1])::uuid, true));

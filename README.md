@@ -8,10 +8,10 @@ Status: design stage. The database is designed and tested, the screens exist as 
 
 | Path | What it is |
 |---|---|
-| `supabase/migrations/` | The database: schema and security rules, the CAPS subject list, and the sign-up trigger |
-| `db/tests/` | Tests that run the migrations on a plain Postgres with Supabase stand-ins |
+| `db/migrations/` | The database: schema and security rules, the CAPS subject list, and the grants |
+| `db/tests/` | Tests that run the migrations on a plain Postgres |
 | `docs/data-model.md` | The data model explained: decisions, CAPS coverage, queries for each screen, open questions |
-| `docs/supabase-setup.md` | How to create and migrate the Supabase project |
+| `docs/neon-setup.md` | How to create and migrate the Neon project |
 
 ## Running the database tests
 

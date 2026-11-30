@@ -1,6 +1,6 @@
 # My School Journey: data model (v0.2 draft)
 
-Postgres on Supabase. The schema is `supabase/migrations/20261125000000_schema.sql`, the CAPS reference data is `20261125000100_caps_seed.sql`, and the sign-up trigger is `20261125000200_signup_profile.sql`.
+Postgres on Neon. The schema is `db/migrations/20261125000000_schema.sql`, the CAPS reference data is `20261125000100_caps_seed.sql`, and the grants are `20261125000200_grants.sql`. User ids are text (the sign-in provider's id), read through `current_user_id()`.
 
 ## The idea in one paragraph
 
@@ -149,25 +149,25 @@ Row level security is on for every table.
 - A learner sees their own data. A guardian sees what decision 8 allows.
 - Marks, terms, years and report copies: learner and guardians can read, add and correct. Only guardians can delete.
 - Reference data is read-only for signed-in users. Extra subjects are visible only to that learner's people.
-- Storage policies read the learner from the first folder of the file path.
+- Report copies: the server reads the `report_attachments` row with the user's token and only then issues a signed link, so the same row level security protects the file. The file path starts with the learner id.
 - In Postgres a `for all` policy also grants SELECT, and permissive policies are OR-ed together. Where read access is narrower than write access (extramurals, journal), write policies are written per command so they cannot widen who can read.
 - Foreign keys from marks and goals to subjects are deferred to commit, so erasing a learner works, and deleting an extra subject that still has marks fails.
 
 ## Testing
 
-`db/tests/run.sh` applies every migration to a plain Postgres, with small stand-ins for Supabase's `auth` and `storage` schemas, then runs `db/tests/10_rls_and_marks.sql`. It checks:
+`db/tests/run.sh` applies every migration to a plain Postgres, then runs `db/tests/10_rls_and_marks.sql`. It checks:
 
 - the seed: every official language and level, every Grade 10 to 12 subject on the DBE list, every phase subject, one Life Orientation, components overlap their umbrella's grades
-- sign-up creates a profile, and an unknown role falls back to parent
+- a user can create only their own profile, with a valid role, and with no token nothing is visible
 - both averages, year averages, term-on-term change, components counted once, extra subjects counting and opting out
 - an extra subject cannot be created as a standard one, duplicated, or used for another learner
 - unrelated parents see nothing, including views, the change log and extra subjects
 - a learner cannot create learners, delete marks, terms, years or guardians, or delete an extra subject that has marks; a learner correction is logged and visible to guardians; the log cannot be edited
 - journal and extramural sharing rules
-- report copies: right folder, PDF or image, 10 MB, readable by the family only
+- report copy records: right folder, PDF or image, 10 MB, visible to the family only
 - erasure removes everything for one learner and leaves others untouched
 
-These ran against Postgres 16. They have not been run against a real Supabase project yet.
+These ran against Postgres 16. They have not been run against a real Neon project yet (see `docs/neon-setup.md`).
 
 ## Open questions for you
 

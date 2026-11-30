@@ -1,7 +1,8 @@
 \set ON_ERROR_STOP on
-\set parent  '''11111111-1111-1111-1111-111111111111'''
-\set parent2 '''22222222-2222-2222-2222-222222222222'''
-\set kid     '''33333333-3333-3333-3333-333333333333'''
+-- Sign-in ids are text (Better Auth style), not uuids.
+\set parent  '''Ab3dEf9ghIjK1mNoPqRsTuVwXyZ00001'''
+\set parent2 '''Ab3dEf9ghIjK1mNoPqRsTuVwXyZ00002'''
+\set kid     '''Ab3dEf9ghIjK1mNoPqRsTuVwXyZ00003'''
 
 -- =====================================================================
 -- S. Seed sanity (as superuser): the CAPS list is complete and well formed
@@ -63,20 +64,32 @@ end $$;
 -- =====================================================================
 -- Fixtures that need superuser: users, profiles, a second family
 -- =====================================================================
-insert into auth.users(id,email,raw_user_meta_data) values
-  (:parent,'p@x','{"display_name":"Parent One","role":"parent"}'),
-  (:parent2,'p2@x','{"display_name":"Parent Two"}'),
-  (:kid,'k@x','{"display_name":"Lerato","role":"learner"}'),
-  ('44444444-4444-4444-4444-444444444444','sneaky@x','{"role":"admin"}');
+insert into profiles(id,display_name,role) values (:parent,'Parent One','parent'),(:parent2,'Parent Two','parent'),(:kid,'Lerato','learner');
+
+-- A. Profiles are created by the app on first sign-in, under the user's own token
+set role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub','newcomer')::text, false);
+insert into profiles(id,display_name,role) values ('newcomer','New Parent','parent');
 do $$ begin
-  assert (select role from profiles where id='11111111-1111-1111-1111-111111111111')='parent', 'A1 parent role';
-  assert (select role from profiles where id='22222222-2222-2222-2222-222222222222')='parent', 'A1b default role is parent';
-  assert (select role from profiles where id='33333333-3333-3333-3333-333333333333')='learner', 'A1c learner role';
-  assert (select display_name from profiles where id='33333333-3333-3333-3333-333333333333')='Lerato', 'A1d display name';
-  assert (select role from profiles where id='44444444-4444-4444-4444-444444444444')='parent', 'A1e unknown role must fall back to parent';
-  assert (select display_name from profiles where id='44444444-4444-4444-4444-444444444444')='sneaky', 'A1f name falls back to the email name';
-  raise notice 'A ok: signing up creates a profile; display name and role come from the sign-up form, unknown roles become parent';
+  assert (select count(*) from profiles)=1, 'A1 a new user should see only their own profile';
+  begin
+    insert into profiles(id,display_name,role) values ('someone_else','Fake','parent');
+    raise exception 'A2 FAILED: created a profile for another user';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into profiles(id,display_name,role) values ('newcomer2','X','admin');
+    raise exception 'A3 FAILED: unknown role accepted';
+  exception when insufficient_privilege or check_violation then null; end;
+  raise notice 'A ok: a user can create only their own profile, with a valid role';
 end $$;
+select set_config('request.jwt.claims', '', false);
+do $$ begin
+  assert current_user_id() is null, 'A4 no token must mean no user id';
+  assert (select count(*) from profiles)=0, 'A5 signed-out role sees profiles';
+  raise notice 'A4 ok: with no token there is no user and nothing is visible';
+end $$;
+reset role;
+delete from profiles where id='newcomer';
 insert into learners(id,first_name,created_by) values ('aaaaaaaa-0000-0000-0000-000000000002','Other',:parent2);
 insert into enrolments(id,learner_id,calendar_year,grade) values ('e0000000-0000-0000-0000-000000000020','aaaaaaaa-0000-0000-0000-000000000002',2026,10);
 insert into term_results(id,learner_id,enrolment_id,term) values ('b0000000-0000-0000-0000-000000000020','aaaaaaaa-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000020',1);
@@ -85,11 +98,11 @@ insert into term_results(id,learner_id,enrolment_id,term) values ('b0000000-0000
 -- Parent one builds a learner record
 -- =====================================================================
 set role authenticated;
-select set_config('request.jwt.claim.sub', :parent, false);
+select set_config('request.jwt.claims', json_build_object('sub', :parent)::text, false);
 
 insert into learners(id,first_name,created_by) values ('aaaaaaaa-0000-0000-0000-000000000001','Lerato',:parent);
 do $$ begin
-  assert (select count(*) from learner_guardians where learner_id='aaaaaaaa-0000-0000-0000-000000000001' and guardian_id='11111111-1111-1111-1111-111111111111')=1, 'T1 creator not auto guardian';
+  assert (select count(*) from learner_guardians where learner_id='aaaaaaaa-0000-0000-0000-000000000001' and guardian_id='Ab3dEf9ghIjK1mNoPqRsTuVwXyZ00001')=1, 'T1 creator not auto guardian';
   raise notice 'T1 ok: creator becomes guardian';
 end $$;
 update learners set user_id=:kid where id='aaaaaaaa-0000-0000-0000-000000000001';
@@ -205,7 +218,7 @@ set role authenticated;
 -- ---------------------------------------------------------------------
 -- Cross-learner integrity and unrelated family
 -- ---------------------------------------------------------------------
-select set_config('request.jwt.claim.sub', :parent2, false);
+select set_config('request.jwt.claims', json_build_object('sub', :parent2)::text, false);
 do $$ begin
   begin
     insert into subject_marks(learner_id,term_result_id,subject_id,mark_percent)
@@ -231,10 +244,10 @@ end $$;
 -- ---------------------------------------------------------------------
 -- The learner: can add and correct marks, can never hide them
 -- ---------------------------------------------------------------------
-select set_config('request.jwt.claim.sub', :kid, false);
+select set_config('request.jwt.claims', json_build_object('sub', :kid)::text, false);
 do $$ declare n int; begin
   begin
-    insert into learners(first_name,created_by) values ('Sneaky','33333333-3333-3333-3333-333333333333');
+    insert into learners(first_name,created_by) values ('Sneaky','Ab3dEf9ghIjK1mNoPqRsTuVwXyZ00003');
     raise exception 'T7 FAILED: learner created a learner';
   exception when insufficient_privilege then raise notice 'T7 ok: learner role cannot create learners';
   end;
@@ -272,7 +285,7 @@ update subject_marks set mark_percent=57
 do $$ declare r record; begin
   select * into r from mark_audit where action='update' order by id desc limit 1;
   assert r.old_mark_percent=55 and r.new_mark_percent=57, 'T9 audit values';
-  assert r.changed_by='33333333-3333-3333-3333-333333333333', 'T9 audit actor';
+  assert r.changed_by='Ab3dEf9ghIjK1mNoPqRsTuVwXyZ00003', 'T9 audit actor';
   begin
     insert into mark_audit(learner_id,action) values ('aaaaaaaa-0000-0000-0000-000000000001','insert');
     raise exception 'T9b FAILED: learner wrote to the audit log';
@@ -284,9 +297,9 @@ end $$;
 -- ---------------------------------------------------------------------
 -- The guardian sees the log, can delete (also logged), and the log cannot be edited
 -- ---------------------------------------------------------------------
-select set_config('request.jwt.claim.sub', :parent, false);
+select set_config('request.jwt.claims', json_build_object('sub', :parent)::text, false);
 do $$ declare n int; r record; begin
-  select * into r from mark_audit where action='update' and changed_by='33333333-3333-3333-3333-333333333333';
+  select * into r from mark_audit where action='update' and changed_by='Ab3dEf9ghIjK1mNoPqRsTuVwXyZ00003';
   assert found, 'T10 guardian cannot see the learner correction';
   -- guardian reverts it
   update subject_marks set mark_percent=55
@@ -306,14 +319,14 @@ end $$;
 -- ---------------------------------------------------------------------
 -- Journal and extramurals
 -- ---------------------------------------------------------------------
-select set_config('request.jwt.claim.sub', :kid, false);
+select set_config('request.jwt.claims', json_build_object('sub', :kid)::text, false);
 insert into journal_entries(learner_id,body) values ('aaaaaaaa-0000-0000-0000-000000000001','private thoughts');
 insert into journal_entries(learner_id,body,shared_with_guardians) values ('aaaaaaaa-0000-0000-0000-000000000001','proud of Term 3',true);
 insert into activities(id,learner_id,name,category) values ('ac000000-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001','Hockey','sport');
 insert into activity_seasons(learner_id,activity_id,enrolment_id,first_term,last_term,role_or_achievement)
  values ('aaaaaaaa-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000010',1,4,'1st team');
 
-select set_config('request.jwt.claim.sub', :parent, false);
+select set_config('request.jwt.claims', json_build_object('sub', :parent)::text, false);
 do $$ begin
   assert (select count(*) from journal_entries)=1, 'T11 parent should see only the shared entry';
   begin
@@ -324,9 +337,9 @@ do $$ begin
   assert (select count(*) from activities)=1, 'T12 parent should see activities by default';
   raise notice 'T11/T12 ok: parent sees only shared journal entries and, by default, extramurals';
 end $$;
-select set_config('request.jwt.claim.sub', :kid, false);
+select set_config('request.jwt.claims', json_build_object('sub', :kid)::text, false);
 update learners set share_extramurals=false where id='aaaaaaaa-0000-0000-0000-000000000001';
-select set_config('request.jwt.claim.sub', :parent, false);
+select set_config('request.jwt.claims', json_build_object('sub', :parent)::text, false);
 do $$ begin
   assert (select count(*) from activities)=0 and (select count(*) from activity_seasons)=0, 'T12b extramurals still visible';
   assert (select count(*) from subject_marks)>=8, 'T12c marks must stay visible to the parent';
@@ -358,42 +371,34 @@ do $$ begin
   raise notice 'T13 ok: attachments must be in the learner folder, PDF or image, and at most 10 MB';
 end $$;
 
-insert into storage.objects(bucket_id,name) values ('report-attachments','aaaaaaaa-0000-0000-0000-000000000001/a1000000-0000-0000-0000-000000000001.pdf');
 do $$ begin
-  assert (select count(*) from storage.objects)=1, 'T14 guardian cannot read own learner file';
-  raise notice 'T14 ok: guardian can store and read a report copy for their learner';
+  assert (select count(*) from report_attachments)=1, 'T14 guardian cannot read own learner attachment row';
+  raise notice 'T14 ok: guardian can store and read a report copy record for their learner';
 end $$;
-select set_config('request.jwt.claim.sub', :kid, false);
+select set_config('request.jwt.claims', json_build_object('sub', :kid)::text, false);
 do $$ declare n int; begin
-  assert (select count(*) from storage.objects)=1, 'T14b learner cannot read own file';
   assert (select count(*) from report_attachments)=1, 'T14c learner cannot see the attachment row';
   delete from report_attachments; get diagnostics n = row_count; assert n=0, 'T14d learner deleted an attachment row';
-  delete from storage.objects;    get diagnostics n = row_count; assert n=0, 'T14e learner deleted a stored file';
-  raise notice 'T14b ok: learner can read report copies but not delete them';
+  raise notice 'T14b ok: learner can see report copies but not delete them';
 end $$;
-select set_config('request.jwt.claim.sub', :parent2, false);
+select set_config('request.jwt.claims', json_build_object('sub', :parent2)::text, false);
 do $$ begin
-  assert (select count(*) from storage.objects)=0, 'T15 other parent can read file';
   assert (select count(*) from report_attachments)=0, 'T15b other parent sees attachment row';
   begin
-    insert into storage.objects(bucket_id,name) values ('report-attachments','aaaaaaaa-0000-0000-0000-000000000001/evil.pdf');
-    raise exception 'T15c FAILED: other parent uploaded into the learner folder';
-  exception when insufficient_privilege then raise notice 'T15 ok: another family cannot read or write these report copies';
+    insert into report_attachments(learner_id,enrolment_id,file_name,storage_path,mime_type,size_bytes)
+    values ('aaaaaaaa-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000010','evil.pdf','aaaaaaaa-0000-0000-0000-000000000001/evil.pdf','application/pdf',1000);
+    raise exception 'T15c FAILED: other parent added a report copy to the learner';
+  exception when insufficient_privilege then raise notice 'T15 ok: another family cannot see or add these report copies';
   end;
 end $$;
 reset role;
-do $$ begin
-  assert (select file_size_limit from storage.buckets where id='report-attachments')=10485760, 'T16 bucket size limit';
-  assert (select 'application/pdf' = any (allowed_mime_types) and not ('text/plain' = any (allowed_mime_types)) from storage.buckets where id='report-attachments'), 'T16 bucket mime types';
-  raise notice 'T16 ok: the bucket is private with a 10 MB limit and PDF and image types only';
-end $$;
 select count(*) as audit_rows_before_erasure from mark_audit \gset
 set role authenticated;
 
 -- ---------------------------------------------------------------------
 -- Erasure: one learner goes, everything of theirs goes, other families are untouched
 -- ---------------------------------------------------------------------
-select set_config('request.jwt.claim.sub', :parent, false);
+select set_config('request.jwt.claims', json_build_object('sub', :parent)::text, false);
 delete from learners where id='aaaaaaaa-0000-0000-0000-000000000001';
 reset role;
 do $$ declare t text; n bigint; bad text := ''; begin
