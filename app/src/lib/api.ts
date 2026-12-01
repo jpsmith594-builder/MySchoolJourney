@@ -1,5 +1,5 @@
 import { neon } from './neon';
-import type { Enrolment, Learner, Mark, MarkRow, Subject, TermAverage } from './types';
+import type { Activity, CareerField, Enrolment, Goal, Learner, Mark, MarkRow, Subject, TermAverage } from './types';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -15,11 +15,11 @@ export async function ensureProfile(userId: string, name: string) {
 }
 
 export async function listLearners(): Promise<Learner[]> {
-  return check(await neon.from('learners').select('id, first_name').order('first_name')) as Learner[];
+  return check(await neon.from('learners').select('id, first_name, share_extramurals').order('first_name')) as Learner[];
 }
 
 export async function getLearner(id: string): Promise<Learner> {
-  return check(await neon.from('learners').select('id, first_name').eq('id', id).single()) as Learner;
+  return check(await neon.from('learners').select('id, first_name, share_extramurals').eq('id', id).single()) as Learner;
 }
 
 export async function addLearner(firstName: string, userId: string) {
@@ -135,4 +135,67 @@ export async function allMarks(learnerId: string): Promise<Mark[]> {
       .order('calendar_year')
       .order('term'),
   ) as Mark[];
+}
+
+export async function listActivities(learnerId: string): Promise<Activity[]> {
+  return check(
+    await neon
+      .from('activities')
+      .select('id, name, category, activity_seasons(id, enrolment_id, first_term, last_term, role_or_achievement)')
+      .eq('learner_id', learnerId)
+      .order('name'),
+  ) as Activity[];
+}
+
+export async function addSeason(
+  learnerId: string, existing: Activity[], name: string, category: string,
+  enrolmentId: string, firstTerm: number, lastTerm: number, role: string,
+) {
+  let activity = existing.find((a) => a.name.toLowerCase() === name.toLowerCase());
+  if (!activity) {
+    activity = check(
+      await neon.from('activities').insert({ learner_id: learnerId, name, category }).select('id, name, category').single(),
+    ) as Activity;
+  }
+  check(
+    await neon.from('activity_seasons').insert({
+      learner_id: learnerId, activity_id: activity.id, enrolment_id: enrolmentId,
+      first_term: firstTerm, last_term: lastTerm, role_or_achievement: role || null,
+    }),
+  );
+}
+
+export async function deleteSeason(id: string) {
+  check(await neon.from('activity_seasons').delete().eq('id', id));
+}
+
+export async function listGoals(learnerId: string): Promise<Goal[]> {
+  return check(
+    await neon.from('goals').select('id, subject_id, target_percent, created_at')
+      .eq('learner_id', learnerId).order('created_at', { ascending: false }),
+  ) as Goal[];
+}
+
+// A new goal replaces the old one: the newest row for a subject is the one in use.
+export async function setGoal(learnerId: string, subjectId: number | null, target: number) {
+  check(await neon.from('goals').insert({ learner_id: learnerId, subject_id: subjectId, target_percent: target }));
+}
+
+export async function careerFields(): Promise<CareerField[]> {
+  const rows = check(
+    await neon
+      .from('career_fields')
+      .select('id, key, name, summary, requirements_note, career_field_subjects(weight, subjects(id, name))')
+      .order('name'),
+  ) as unknown as (Omit<CareerField, 'career_field_subjects'> & {
+    career_field_subjects: { weight: 'core' | 'helpful'; subjects: unknown }[];
+  })[];
+  // A many-to-one embed arrives as one object; accept a one-item list too.
+  return rows.map((r) => ({
+    ...r,
+    career_field_subjects: r.career_field_subjects.map((c) => ({
+      weight: c.weight,
+      subjects: (Array.isArray(c.subjects) ? c.subjects[0] : c.subjects) as { id: number; name: string },
+    })),
+  }));
 }

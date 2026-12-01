@@ -42,12 +42,12 @@ export const barTone = (v: number) => (v >= 75 ? 'good' : v >= 65 ? 'ok' : 'low'
 export function mostImproved(marks: Mark[], year: number | null) {
   const bySubject = new Map<number, Mark[]>();
   for (const m of inScope(marks, year)) bySubject.set(m.subject_id, [...(bySubject.get(m.subject_id) ?? []), m]);
-  let best: { name: string; delta: number } | null = null;
+  let best: { name: string; delta: number; fromGrade: number } | null = null;
   for (const list of bySubject.values()) {
     if (list.length < 2) continue;
     const sorted = [...list].sort((a, b) => pos(a.calendar_year, a.term) - pos(b.calendar_year, b.term));
     const delta = Number(sorted[sorted.length - 1].mark_percent) - Number(sorted[0].mark_percent);
-    if (delta > 0 && (!best || delta > best.delta)) best = { name: sorted[0].subject_name, delta };
+    if (delta > 0 && (!best || delta > best.delta)) best = { name: sorted[0].subject_name, delta, fromGrade: sorted[0].grade };
   }
   return best;
 }
@@ -121,3 +121,70 @@ export function storyText(avgs: TermAverage[], marks: Mark[], year: number | nul
     : `${gradeLabel(last.grade)} started at ${Math.round(first.value)}% in Term ${first.term} and is at ${Math.round(last.value)}% in Term ${last.term}.`;
   return { title: `${gradeLabel(last.grade)} · ${last.calendar_year}`, text: head + strength };
 }
+
+// ---- Extramural bars under the chart -------------------------------------------------------
+import type { Activity, CareerField, Enrolment, Goal } from './types';
+
+export type SeasonBar = { label: string; from: number; to: number; row: number };
+
+// Which chart points (year and term) does each season cover? Lay overlapping ones on separate rows.
+export function seasonBars(points: { year: number; term: number }[], activities: Activity[], years: Enrolment[]): SeasonBar[] {
+  const yearOf = new Map(years.map((y) => [y.id, y.calendar_year]));
+  const found: { label: string; from: number; to: number }[] = [];
+  for (const a of activities) {
+    for (const s of a.activity_seasons) {
+      const y = yearOf.get(s.enrolment_id);
+      const idx = points.map((p, i) => (p.year === y && p.term >= s.first_term && p.term <= s.last_term ? i : -1)).filter((i) => i >= 0);
+      if (idx.length) found.push({ label: a.name, from: Math.min(...idx), to: Math.max(...idx) });
+    }
+  }
+  found.sort((p, q) => p.from - q.from);
+  const rowEnds: number[] = [];
+  return found.map((f) => {
+    let row = rowEnds.findIndex((end) => end < f.from);
+    if (row === -1) { row = rowEnds.length; rowEnds.push(f.to); } else rowEnds[row] = f.to;
+    return { ...f, row };
+  });
+}
+
+export const currentGoal = (goals: Goal[], subjectId: number | null) =>
+  goals.find((g) => g.subject_id === subjectId) ?? null;   // goals arrive newest first
+
+// ---- Career pointers -------------------------------------------------------------------------
+export type Chip = { name: string; value: number | null; tone: 'good' | 'ok' | 'low' | 'missing' };
+export type Fit = { field: CareerField; level: 'strong' | 'lift' | 'later' | 'none'; chips: Chip[] };
+
+export function latestBySubject(marks: Mark[]) {
+  const latest = new Map<number, { value: number; at: number }>();
+  for (const m of marks) {
+    const at = pos(m.calendar_year, m.term);
+    const cur = latest.get(m.subject_id);
+    if (!cur || at > cur.at) latest.set(m.subject_id, { value: Number(m.mark_percent), at });
+  }
+  return new Map([...latest].map(([k, v]) => [k, v.value]));
+}
+
+const order = { strong: 0, lift: 1, later: 2, none: 3 } as const;
+
+// Ideas to explore, never decisions: compare the latest mark in each subject a field usually asks for.
+export function careerFits(fields: CareerField[], marks: Mark[]): Fit[] {
+  const latest = latestBySubject(marks);
+  return fields.map((field) => {
+    const core = field.career_field_subjects.filter((c) => c.weight === 'core');
+    const chips: Chip[] = field.career_field_subjects.map((c) => {
+      const v = latest.get(c.subjects.id);
+      return { name: shortName(c.subjects.name), value: v ?? null, tone: (v === undefined ? 'missing' : barTone(v)) as Chip['tone'] };
+    }).filter((c) => c.tone !== 'missing' || core.some((k) => shortName(k.subjects.name) === c.name));
+    const have = core.filter((c) => latest.has(c.subjects.id)).map((c) => latest.get(c.subjects.id)!);
+    let level: Fit['level'] = 'none';
+    if (have.length > 0) {
+      const avg = have.reduce((a, b) => a + b, 0) / have.length;
+      if (avg >= 70 && Math.min(...have) >= 65 && have.length === core.length) level = 'strong';
+      else if (avg >= 55) level = 'lift';
+      else level = 'later';
+    }
+    return { field, level, chips };
+  }).sort((a, b) => order[a.level] - order[b.level] || a.field.name.localeCompare(b.field.name));
+}
+
+export const fitLabel = { strong: 'Strong fit', lift: 'Possible, with a lift', later: 'A longer road', none: 'No marks yet' } as const;

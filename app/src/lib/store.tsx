@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { allMarks, listEnrolments, listLearners, termAverages } from './api';
-import type { Enrolment, Learner, Mark, TermAverage } from './types';
+import { allMarks, careerFields, listActivities, listEnrolments, listGoals, listLearners, termAverages } from './api';
+import type { Activity, CareerField, Enrolment, Goal, Learner, Mark, TermAverage } from './types';
 
 export type Me = { id: string; name: string };
 type Ctx = {
@@ -11,6 +11,9 @@ type Ctx = {
   years: Enrolment[];
   avgs: TermAverage[];
   marks: Mark[];
+  activities: Activity[];
+  goals: Goal[];
+  careers: CareerField[];
   loading: boolean;
   error: string;
   reload: () => Promise<void>;
@@ -33,6 +36,9 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
   const [years, setYears] = useState<Enrolment[]>([]);
   const [avgs, setAvgs] = useState<TermAverage[]>([]);
   const [marks, setMarks] = useState<Mark[]>([]);
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [careers, setCareers] = useState<CareerField[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -40,6 +46,7 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
     try { setLearners(await listLearners()); } catch (e) { setError((e as Error).message); }
   }, []);
   useEffect(() => { reloadLearners(); }, [reloadLearners]);
+  useEffect(() => { careerFields().then(setCareers, () => setCareers([])); }, []);
 
   const learner = useMemo(
     () => learners?.find((l) => l.id === learnerId) ?? learners?.[0] ?? null,
@@ -47,11 +54,15 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
   );
 
   const reload = useCallback(async () => {
-    if (!learner) { setYears([]); setAvgs([]); setMarks([]); setLoading(false); return; }
+    if (!learner) { setYears([]); setAvgs([]); setMarks([]); setActivities([]); setGoals([]); setLoading(false); return; }
     setLoading(true);
     try {
-      const [y, a, m] = await Promise.all([listEnrolments(learner.id), termAverages(learner.id), allMarks(learner.id)]);
-      setYears(y); setAvgs(a); setMarks(m); setError('');
+      const [y, a, m, act, g] = await Promise.all([
+        listEnrolments(learner.id), termAverages(learner.id), allMarks(learner.id),
+        // extramurals and goals are optional extras: a failure here must not hide the marks
+        listActivities(learner.id).catch(() => [] as Activity[]), listGoals(learner.id).catch(() => [] as Goal[]),
+      ]);
+      setYears(y); setAvgs(a); setMarks(m); setActivities(act); setGoals(g); setError('');
     } catch (e) { setError((e as Error).message); }
     setLoading(false);
   }, [learner?.id]);
@@ -63,7 +74,7 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
   };
 
   return (
-    <StoreContext.Provider value={{ me, learners, learner, setLearnerId, years, avgs, marks, loading, error, reload, reloadLearners }}>
+    <StoreContext.Provider value={{ me, learners, learner, setLearnerId, years, avgs, marks, activities, goals, careers, loading, error, reload, reloadLearners }}>
       {children}
     </StoreContext.Provider>
   );

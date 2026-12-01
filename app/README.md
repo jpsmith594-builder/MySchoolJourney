@@ -9,10 +9,12 @@ Four tabs, styled like the original screen designs:
 - **Journey:** the school years as a timeline, with the current year, term average, change since last term, strongest and focus subjects, and the years ahead
 - **Add marks:** pick a year and a term, enter each mark, add subjects from the full CAPS list or your own
 - **My story:** the dark "story so far" card, term bars, where you shine and where to focus, most improved, and a pattern finder (for example "Term 3 dipped in Grade 8 and Grade 9, but held up in Grade 10"), with an All years or one-grade filter
-- **Subject story:** tap a subject to see its marks term by term, the change since last term, best mark, and its own pattern
-- **Family:** switch between learners, add a learner, sign out
+- **Subject story:** tap a subject to see its marks term by term, change since last term, best mark, its own pattern, a dashed goal line, and extramural bars underneath
+- **Family:** the parent summary (average and change, going well, needs support, worth celebrating, questions to ask), what the learner shares, links to Extramurals and Career pointers, plus switching learners, adding a learner and sign out
+- **Extramurals:** add activities by school year and term range, with an optional role or achievement
+- **Career pointers:** the CAPS career fields matched against the latest mark in each subject a field usually asks for, as ideas to explore and never decisions
 
-Not built yet: career pointers, extramurals and goal lines, report card copies, learner logins, subscriptions.
+Not built yet: report card copies (needs file storage in Neon), learner logins, subscriptions.
 
 ## Run it on Windows
 

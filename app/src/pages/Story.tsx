@@ -93,8 +93,9 @@ export default function Story() {
         <p className="body">{pattern}</p>
       </section>
 
-      <Link to="/story" className="cta" onClick={(e) => e.preventDefault()} aria-disabled="true">
-        <div><b>Careers that fit your strengths</b><span>Coming soon</span></div>
+      <Link to="/careers" className="cta">
+        <div><b>Careers that fit your strengths</b><span>See ideas to explore</span></div>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
       </Link>
     </>
   );

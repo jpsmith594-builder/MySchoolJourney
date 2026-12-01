@@ -1,13 +1,82 @@
-import { Header } from '../components/Header';
+import { Link } from 'react-router-dom';
 import { AddLearner } from '../components/AddLearner';
+import { gradeLabel, latestPeriod, mostImproved, pct, pts, ptsText, shortName, termBars } from '../lib/insights';
 import { neon } from '../lib/neon';
 import { useStore } from '../lib/store';
+
+const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+function Summary() {
+  const { learner, avgs, marks, activities, years } = useStore();
+  if (!learner) return null;
+  const all = pts(avgs);
+  const last = latestPeriod(all.map((a) => ({ calendar_year: a.calendar_year, term: a.term, grade: a.grade })));
+  if (!last) return <section className="card"><p className="body">Add {learner.first_name}'s term marks and a plain-language summary will appear here.</p></section>;
+
+  const now = all.find((a) => a.calendar_year === last.calendar_year && a.term === last.term)!;
+  const before = all.filter((a) => a.calendar_year * 10 + a.term < now.calendar_year * 10 + now.term).sort((a, b) => (b.calendar_year * 10 + b.term) - (a.calendar_year * 10 + a.term))[0];
+  const delta = before ? now.value - before.value : null;
+  const { bars } = termBars(marks, last.calendar_year);
+  const good = bars.slice(0, 2).filter((b) => b.value >= 65);
+  const support = (bars.length >= 4 ? bars.slice(-2) : bars.slice(-1)).filter((b) => b.value < 70).reverse();
+  const improved = mostImproved(marks, null);
+  const headline = delta === null ? 'First term on record. Next term will show the trend.'
+    : delta > 0 ? `Average is up ${ptsText(delta).slice(1)} since Term ${before!.term}. A steady year of progress.`
+    : delta < 0 ? `Average is down ${ptsText(delta).slice(1)} since Term ${before!.term}. A small dip is normal. Worth a chat about what changed.`
+    : `Average is the same as Term ${before!.term}. Steady.`;
+
+  const questions: string[] = [];
+  if (support[0]) questions.push(`Which ${shortName(support[0].name)} topic felt hardest this term?`);
+  if (good[0]) questions.push(`What do you enjoy most in ${shortName(good[0].name)}?`);
+  const yearId = years.find((y) => y.calendar_year === last.calendar_year)?.id;
+  const activeNow = activities.find((a) => a.activity_seasons.some((s) => s.enrolment_id === yearId && s.first_term <= last.term && s.last_term >= last.term));
+  questions.push(activeNow ? `How is ${activeNow.name} fitting in around homework?` : 'What is one thing you are proud of this term?');
+
+  return (
+    <>
+      <div className="darkrow">
+        <span className="bignum">{Math.round(now.value)}%</span>
+        <span>{headline}</span>
+      </div>
+      <section className="card dots">
+        {good.length > 0 && <p><i className="d teal" /><span><b>Going well:</b> {list(good.map((b) => `${shortName(b.name)} (${pct(b.value)})`))}.</span></p>}
+        {support.length > 0 && <p><i className="d coral" /><span><b>Needs support:</b> {list(support.map((b) => `${shortName(b.name)} (${pct(b.value)})`))}.</span></p>}
+        <p><i className="d amber" /><span><b>Worth celebrating:</b> {improved
+          ? `${shortName(improved.name)} is up ${improved.delta} ${improved.delta === 1 ? 'point' : 'points'} since ${gradeLabel(improved.fromGrade)}.`
+          : 'Every term entered adds to the story.'}</span></p>
+      </section>
+      <section className="ask">
+        <div className="kicker amber">Try asking</div>
+        {questions.map((q) => <p key={q}>{q}</p>)}
+      </section>
+    </>
+  );
+}
 
 export default function Family() {
   const { me, learners, learner, setLearnerId } = useStore();
   return (
     <>
-      <Header title="Family" />
+      <header className="head">
+        <div className="eyebrow">Family view</div>
+        <h1>{learner ? `${learner.first_name}'s term` : 'Family'}</h1>
+      </header>
+      <Summary />
+
+      {learner && (
+        <section className="card tight">
+          <h3 className="padb">What {learner.first_name} shares with you</h3>
+          <div className="shrow"><span>Marks and trends</span><span className="pill teal">Always shared</span></div>
+          <div className="shrow"><span>Extramurals</span><span className={`pill ${learner.share_extramurals ? 'teal' : 'sand'}`}>{learner.share_extramurals ? 'Shared' : 'Kept private'}</span></div>
+          <div className="shrow"><span>Private journal notes</span><span className="pill sand">Kept private</span></div>
+        </section>
+      )}
+
+      <section className="card tight">
+        <Link to="/extramurals" className="linkrow"><span>Extramurals and goals</span><span>›</span></Link>
+        <Link to="/careers" className="linkrow"><span>Career pointers</span><span>›</span></Link>
+      </section>
+
       <section className="card">
         <h3>Learners</h3>
         {(learners ?? []).map((l) => (

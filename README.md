@@ -2,7 +2,7 @@
 
 An app that helps a learner tell the story of their school years. Term results are typed in, and become charts, strengths, focus areas, patterns and career ideas, with extramurals alongside. A copy of each report card can be kept for the record. Parents are the usual buyers, learners are the daily users.
 
-Status: working first version. The database is on Neon and tested. The web app has the Journey, Add marks, My story and Subject story screens, styled like the original designs.
+Status: working first version. The database is on Neon and tested. The web app has the Journey, Add marks, My story, Subject story, Family summary, Extramurals and Career pointers screens, styled like the original designs. Report card copies, learner logins and subscriptions are still to come.
 
 ## Repo layout
 

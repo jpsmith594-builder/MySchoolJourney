@@ -11,6 +11,8 @@ import Subject from './pages/Subject';
 import AddMarks from './pages/AddMarks';
 import MarksPage from './pages/MarksPage';
 import Family from './pages/Family';
+import Extramurals from './pages/Extramurals';
+import Careers from './pages/Careers';
 
 function Shell({ me }: { me: Me }) {
   return (
@@ -23,6 +25,8 @@ function Shell({ me }: { me: Me }) {
           <Route path="/add" element={<AddMarks />} />
           <Route path="/marks/:enrolmentId/:term" element={<MarksPage />} />
           <Route path="/family" element={<Family />} />
+          <Route path="/extramurals" element={<Extramurals />} />
+          <Route path="/careers" element={<Careers />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

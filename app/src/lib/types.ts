@@ -1,4 +1,4 @@
-export type Learner = { id: string; first_name: string };
+export type Learner = { id: string; first_name: string; share_extramurals: boolean };
 export type Enrolment = { id: string; calendar_year: number; grade: number; school_name: string | null };
 export type Subject = {
   id: number;
@@ -25,4 +25,12 @@ export type Mark = {
   subject_name: string;
   mark_percent: number;
   change_since_previous_term: number | null;
+};
+
+export type Season = { id: string; enrolment_id: string; first_term: number; last_term: number; role_or_achievement: string | null };
+export type Activity = { id: string; name: string; category: string; activity_seasons: Season[] };
+export type Goal = { id: string; subject_id: number | null; target_percent: number; created_at: string };
+export type CareerField = {
+  id: number; key: string; name: string; summary: string; requirements_note: string;
+  career_field_subjects: { weight: 'core' | 'helpful'; subjects: { id: number; name: string } }[];
 };
