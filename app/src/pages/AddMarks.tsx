@@ -1,14 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { updateEnrolment } from '../lib/api';
+import { deleteEnrolment, updateEnrolment } from '../lib/api';
 import { Header } from '../components/Header';
 import { GRADES, gradeLabel } from '../lib/insights';
 import { useStore } from '../lib/store';
 
 export default function AddMarks() {
-  const { learner, years, avgs, reload } = useStore();
+  const { me, learner, years, avgs, reload } = useStore();
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState('');
+  async function remove(id: string, label: string) {
+    if (!window.confirm(`Remove ${label}? All marks entered for that year are deleted too. This cannot be undone.`)) return;
+    try { await deleteEnrolment(id); setEditing(null); setError(''); await reload(); } catch (err) { setError((err as Error).message); }
+  }
   async function save(e: FormEvent<HTMLFormElement>, id: string) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -39,6 +43,9 @@ export default function AddMarks() {
               {error && <p className="error">{error}</p>}
               <button className="primary">Save</button>
               <p className="muted small">Marks already entered stay with this school year.</p>
+              {me.role === 'parent' && (
+                <button type="button" className="danger" onClick={() => remove(y.id, `${gradeLabel(y.grade)} · ${y.calendar_year}`)}>Remove this year</button>
+              )}
             </form>
           )}
           <div className="terms">

@@ -71,6 +71,10 @@ export async function updateEnrolment(id: string, year: number, grade: number, s
   }
 }
 
+export async function deleteEnrolment(id: string) {
+  check(await neon.from('enrolments').delete().eq('id', id));
+}
+
 export async function termAverages(learnerId: string): Promise<TermAverage[]> {
   return check(
     await neon
