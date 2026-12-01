@@ -1,6 +1,8 @@
 import type { Mark, TermAverage } from './types';
 
 export const gradeLabel = (g: number) => (g === 0 ? 'Grade R' : `Grade ${g}`);
+// This is a high school app: Grades 8 to 12 only, newest first.
+export const GRADES = [12, 11, 10, 9, 8];
 const pos = (year: number, term: number) => year * 10 + term;
 
 export function shortName(name: string): string {

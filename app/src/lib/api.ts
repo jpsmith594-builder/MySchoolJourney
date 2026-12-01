@@ -37,6 +37,7 @@ export async function listEnrolments(learnerId: string): Promise<Enrolment[]> {
 }
 
 export async function addEnrolment(learnerId: string, year: number, grade: number, school: string) {
+  if (!Number.isInteger(grade) || grade < 8 || grade > 12) throw new Error('Choose a grade from 8 to 12.');
   check(
     await neon
       .from('enrolments')

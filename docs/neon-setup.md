@@ -1,6 +1,6 @@
 # Setting up the Neon project
 
-The database lives in `db/migrations/`. Applying those three files creates the tables, security rules, the CAPS subject list and the grants. Nothing needs to be clicked together by hand.
+The database lives in `db/migrations/`. Applying those files creates the tables, security rules, the CAPS subject list and the grants. Nothing needs to be clicked together by hand.
 
 ## What you do (about 10 minutes)
 
@@ -8,7 +8,7 @@ The database lives in `db/migrations/`. Applying those three files creates the t
 2. **Turn on Neon Auth** (Auth tab) and **the Data API** (Data API tab). Enable email and password sign-in, and Google if you want it. Keep email verification on.
 3. **Do this before the migrations:** the Data API must be enabled first, because enabling it creates the `authenticated` role the security rules refer to.
 4. **Copy the connection string** from the Connect dialog (the direct one, not the pooled one, for migrations).
-5. **Apply the migrations** from this repo, in file order:
+5. **Apply the migrations** from this repo, in file name order (every file in `db/migrations/`, oldest first):
    ```bash
    for f in db/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"; done
    ```

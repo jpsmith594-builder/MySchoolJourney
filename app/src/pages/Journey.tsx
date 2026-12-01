@@ -3,15 +3,18 @@ import { Link } from 'react-router-dom';
 import { AddLearner } from '../components/AddLearner';
 import { Header } from '../components/Header';
 import { addEnrolment } from '../lib/api';
-import { gradeLabel, latestPeriod, pct, ptsText, shortName, termBars } from '../lib/insights';
+import { GRADES, gradeLabel, latestPeriod, pct, ptsText, shortName, termBars } from '../lib/insights';
 import { useStore } from '../lib/store';
+import type { Enrolment } from '../lib/types';
 
 const aheadNote = (g: number) => (g === 12 ? 'Matric year, still ahead' : g === 11 ? 'Subject choices matter most here' : 'Still ahead');
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
+type Draft = { year: number; grade: number };
+type Item = { kind: 'year'; g: number; y: Enrolment } | { kind: 'empty'; g: number };
 
 export default function Journey() {
   const { learner, years, avgs, marks, loading, error, reload } = useStore();
-  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [formError, setFormError] = useState('');
 
   if (!learner) return (<><Header title="Welcome" /><AddLearner first /></>);
@@ -19,15 +22,15 @@ export default function Journey() {
 
   const newestFirst = [...years].sort((a, b) => b.calendar_year - a.calendar_year);
   const now = newestFirst[0];
-  const next = now ? { year: now.calendar_year + 1, grade: Math.min(12, now.grade + 1) } : { year: new Date().getFullYear(), grade: 8 };
-  const ahead = now ? [1, 2].map((n) => ({ year: now.calendar_year + n, grade: now.grade + n })).filter((a) => a.grade <= 12) : [];
+  // The year a grade falls in, worked out from the latest year the family has added.
+  const yearFor = (g: number) => (now ? now.calendar_year + (g - now.grade) : new Date().getFullYear());
 
   async function add(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     try {
       await addEnrolment(learner!.id, Number(f.get('year')), Number(f.get('grade')), String(f.get('school') ?? '').trim());
-      setAdding(false); setFormError(''); await reload();
+      setDraft(null); setFormError(''); await reload();
     } catch (err) { setFormError((err as Error).message); }
   }
 
@@ -37,23 +40,41 @@ export default function Journey() {
     return { a, bars, average: mean(a.map((x) => Number(x.average_percent))) };
   };
 
+  // Always Grades 12 down to 8: a recorded year where there is one, a placeholder where not.
+  const items: Item[] = GRADES.flatMap((g): Item[] => {
+    const recorded = newestFirst.filter((y) => y.grade === g);
+    return recorded.length ? recorded.map((y): Item => ({ kind: 'year', g, y })) : [{ kind: 'empty', g }];
+  });
+
   return (
     <>
       <Header title={`${learner.first_name}'s journey`}
         pill={now && <span className="pill teal">{gradeLabel(now.grade)} · {now.calendar_year}</span>} />
       {loading && <p className="muted">Loading…</p>}
+      {!now && !loading && <p className="muted">Tap the grade {learner.first_name} is in now to start. Earlier grades can be added too.</p>}
 
       <div className="timeline">
-        {[...ahead].reverse().map((a) => (
-          <div className="tl" key={a.year}>
-            <div className="rail"><span className="dot future" /></div>
-            <div className="tcard future"><b>{gradeLabel(a.grade)} · {a.year}</b><span>{aheadNote(a.grade)}</span></div>
-          </div>
-        ))}
-
-        {newestFirst.map((y, idx) => {
+        {items.map((item) => {
+          if (item.kind === 'empty') {
+            const g = item.g;
+            const ahead = !!now && g > now.grade;
+            return (
+              <div className="tl" key={`g${g}`}>
+                <div className="rail"><span className={`dot ${ahead ? 'future' : 'start'}`} /></div>
+                {ahead ? (
+                  <div className="tcard future"><b>{gradeLabel(g)} · {yearFor(g)}</b><span>{aheadNote(g)}</span></div>
+                ) : (
+                  <button className="tcard earlier" onClick={() => setDraft({ year: yearFor(g), grade: g })}>
+                    <b>{gradeLabel(g)}{now ? ` · ${yearFor(g)}` : ''}</b>
+                    <span>{now ? 'Add this year to complete the story' : 'Tap to add this year and enter the term marks'}</span>
+                  </button>
+                )}
+              </div>
+            );
+          }
+          const y = item.y;
           const info = yearInfo(y.calendar_year);
-          const isNow = idx === 0;
+          const isNow = y.id === now.id;
           const last = latestPeriod(info.a);
           const prev = last ? info.a.filter((x) => x.term < last.term).sort((p, q) => q.term - p.term)[0] : undefined;
           const lastAvg = last ? info.a.find((x) => x.term === last.term) : undefined;
@@ -83,7 +104,7 @@ export default function Journey() {
                   </div>
                 </div>
               ) : (
-                <Link to={`/add`} className="tcard past">
+                <Link to="/add" className="tcard past">
                   <div className="between"><b>{gradeLabel(y.grade)} · {y.calendar_year}</b>
                     <span className="muted small">{info.average === null ? 'No marks yet' : `Year average ${pct(info.average)}`}</span></div>
                   {top && <div className="pills"><span className="pill teal">Strongest: {shortName(top.name)} {pct(top.value)}</span></div>}
@@ -92,31 +113,27 @@ export default function Journey() {
             </div>
           );
         })}
-
-        <div className="tl">
-          <div className="rail"><span className="dot start" /></div>
-          <button className="tcard earlier" onClick={() => setAdding(true)}>
-            <b>{newestFirst.length ? 'Add another school year' : 'Add your first school year'}</b>
-            <span>{newestFirst.length ? 'Older years complete the story' : 'Pick the grade, then enter the term marks'}</span>
-          </button>
-        </div>
       </div>
 
-      {adding && (
-        <form className="card" onSubmit={add}>
-          <h2>Add a school year</h2>
+      {!draft && now && (
+        <button className="link" onClick={() => setDraft({ year: now.calendar_year, grade: now.grade })}>Repeated a year? Add it here</button>
+      )}
+
+      {draft && (
+        <form className="card" onSubmit={add} key={`${draft.grade}-${draft.year}`}>
+          <h2>Add {gradeLabel(draft.grade)}</h2>
           <div className="two">
-            <label>Year<input name="year" type="number" min={2000} max={2100} defaultValue={next.year} required /></label>
+            <label>Year<input name="year" type="number" min={2000} max={2100} defaultValue={draft.year} required /></label>
             <label>Grade
-              <select name="grade" defaultValue={String(next.grade)}>
-                {Array.from({ length: 13 }, (_, g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}
+              <select name="grade" defaultValue={String(draft.grade)}>
+                {GRADES.slice().reverse().map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}
               </select>
             </label>
           </div>
           <label>School (optional)<input name="school" maxLength={80} /></label>
           {formError && <p className="error">{formError}</p>}
           <button className="primary">Add year</button>
-          <button type="button" className="link" onClick={() => setAdding(false)}>Cancel</button>
+          <button type="button" className="link" onClick={() => setDraft(null)}>Cancel</button>
         </form>
       )}
     </>

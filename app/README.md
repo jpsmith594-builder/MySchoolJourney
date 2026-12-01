@@ -6,7 +6,7 @@ Phone-first web app (Vite, React, TypeScript). It talks straight to Neon: Neon A
 
 Four tabs, styled like the original screen designs:
 
-- **Journey:** the school years as a timeline, with the current year, term average, change since last term, strongest and focus subjects, and the years ahead
+- **Journey:** Grades 12 down to 8 as a timeline (always all five, with a placeholder to add any grade not recorded yet), with the current year, term average, change since last term, strongest and focus subjects, and the years ahead
 - **Add marks:** pick a year and a term, enter each mark, add subjects from the full CAPS list or your own
 - **My story:** the dark "story so far" card, term bars, where you shine and where to focus, most improved, and a pattern finder (for example "Term 3 dipped in Grade 8 and Grade 9, but held up in Grade 10"), with an All years or one-grade filter
 - **Subject story:** tap a subject to see its marks term by term, change since last term, best mark, its own pattern, a dashed goal line, and extramural bars underneath

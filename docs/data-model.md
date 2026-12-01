@@ -2,6 +2,10 @@
 
 Postgres on Neon. The schema is `db/migrations/20261125000000_schema.sql`, the CAPS reference data is `20261125000100_caps_seed.sql`, and the grants are `20261125000200_grants.sql`. User ids are text (the sign-in provider's id), read through `current_user_id()`.
 
+## Scope: high school only (Grades 8 to 12)
+
+The app records Grades 8 to 12. The database refuses any other grade (`enrolments_high_school_grades`, migration `20261201000000`), and the app only offers those grades. The Journey screen always shows Grades 12 down to 8: a recorded year where there is one, a placeholder where not. The CAPS subject list still covers every phase, so widening the scope later needs no data change.
+
 ## The idea in one paragraph
 
 A **learner** has one **enrolment** per school year, each enrolment has up to four **term results**, and each term result has one **mark per subject**. Marks are typed in by the learner or a guardian. A copy of the report card can be attached for record keeping, but nothing reads it. Everything the charts show (averages, strengths, trends, patterns) is calculated from the marks by **views**, so nothing is stored twice and nothing goes stale.
@@ -54,7 +58,7 @@ erDiagram
 ## Decisions worth knowing about
 
 1. **Same-learner integrity is enforced by the database.** Child tables carry `learner_id` and use composite foreign keys such as `(enrolment_id, learner_id)`. A mark cannot point at another learner's term, and row level security stays simple because every table has `learner_id`. An extra subject cannot be used for any other learner (a trigger checks it).
-2. **Grade and year are separate.** `enrolments` has `grade` (0 is Grade R) and `calendar_year`, unique per learner per year, so a repeated grade works. `phase` (foundation, intermediate, senior, fet) and `school_level` (primary or high) are generated from the grade.
+2. **Grade and year are separate.** `enrolments` has `grade` (restricted to 8 to 12; the column type still allows 0 for Grade R) and `calendar_year`, unique per learner per year, so a repeated grade works. `phase` (foundation, intermediate, senior, fet) and `school_level` (primary or high) are generated from the grade.
 3. **Both percentages and achievement levels.** Primary reports often show levels 1 to 7 instead of percentages, so both columns exist and at least one must be filled. Averages use percentages only.
 4. **Averages.** `average_percent` counts every subject that has a percentage, including Life Orientation. `average_excluding_lo` leaves Life Orientation out. A year average is the mean of the term averages recorded so far, not of every mark.
 5. **Components never count twice.** History and Geography sit under Social Sciences, the Life Skills parts under Life Skills, and the four art forms under Creative Arts. If a term has a mark for the umbrella subject, its components are left out of the averages. If it has only the components (a common report layout), they count on their own.

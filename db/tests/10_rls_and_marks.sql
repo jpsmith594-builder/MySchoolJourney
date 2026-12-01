@@ -125,6 +125,18 @@ insert into enrolments(id,learner_id,calendar_year,grade) values
  ('e0000000-0000-0000-0000-000000000008','aaaaaaaa-0000-0000-0000-000000000001',2024,8),
  ('e0000000-0000-0000-0000-000000000009','aaaaaaaa-0000-0000-0000-000000000001',2025,9),
  ('e0000000-0000-0000-0000-000000000010','aaaaaaaa-0000-0000-0000-000000000001',2026,10);
+-- G. Only Grades 8 to 12 can be recorded
+do $$ begin
+  begin
+    insert into enrolments(learner_id,calendar_year,grade) values ('aaaaaaaa-0000-0000-0000-000000000001',2020,7);
+    raise exception 'G1 FAILED: Grade 7 was accepted';
+  exception when check_violation then null; end;
+  begin
+    insert into enrolments(learner_id,calendar_year,grade) values ('aaaaaaaa-0000-0000-0000-000000000001',2019,0);
+    raise exception 'G2 FAILED: Grade R was accepted';
+  exception when check_violation then null; end;
+  raise notice 'G ok: grades below 8 are refused';
+end $$;
 insert into term_results(id,learner_id,enrolment_id,term) values
  ('b0000000-0000-0000-0000-000000000081','aaaaaaaa-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000008',1),
  ('b0000000-0000-0000-0000-000000000082','aaaaaaaa-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000008',2),
