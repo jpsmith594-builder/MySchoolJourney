@@ -13,4 +13,5 @@ for f in "$here"/../migrations/*.sql; do
   $P -d "$DB" -f "$f"
 done
 $P -d "$DB" -f "$here/10_rls_and_marks.sql" 2>&1 | grep -E 'NOTICE|ERROR|CONTEXT' | sed 's/^psql:[^ ]* //'
+$P -d "$DB" -f "$here/20_learner_invites.sql" 2>&1 | grep -E 'NOTICE|ERROR|CONTEXT' | sed 's/^psql:[^ ]* //'
 echo "All tests passed (any ERROR line above means a failure)."

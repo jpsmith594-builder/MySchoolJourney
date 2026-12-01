@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { allMarks, careerFields, listActivities, listEnrolments, listGoals, listLearners, termAverages } from './api';
 import type { Activity, CareerField, Enrolment, Goal, Learner, Mark, TermAverage } from './types';
 
-export type Me = { id: string; name: string };
+export type Me = { id: string; name: string; role: 'parent' | 'learner' };
 type Ctx = {
   me: Me;
   learners: Learner[] | null;

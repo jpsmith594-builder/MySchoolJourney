@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { createInvite, unlinkLogin } from '../lib/api';
+import { inviteLink, prettyCode } from '../lib/join';
 import { AddLearner } from '../components/AddLearner';
 import { gradeLabel, latestPeriod, mostImproved, pct, pts, ptsText, shortName, termBars } from '../lib/insights';
 import { neon } from '../lib/neon';
@@ -53,6 +56,56 @@ function Summary() {
   );
 }
 
+function LoginPanel() {
+  const { learner, reloadLearners } = useStore();
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  if (!learner) return null;
+  const linked = learner.user_id !== null;
+
+  async function make() {
+    setError(''); setCopied(false);
+    try { setCode(await createInvite(learner!.id)); } catch (e) { setError((e as Error).message); }
+  }
+  async function remove() {
+    if (!window.confirm(`Remove ${learner!.first_name}'s login? Their marks stay with the family and you can invite them again later.`)) return;
+    try { await unlinkLogin(learner!.id); setCode(''); await reloadLearners(); } catch (e) { setError((e as Error).message); }
+  }
+  async function copy() {
+    const text = `Join ${learner!.first_name}'s school journey: ${inviteLink(code)} (code ${prettyCode(code)}, valid for 7 days)`;
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); setCopied(true); }
+    } catch { /* cancelled */ }
+  }
+
+  return (
+    <section className="card">
+      <h3>{learner.first_name}'s own login</h3>
+      {linked ? (
+        <>
+          <p className="body"><span className="pill teal">Has a login</span> {learner.first_name} can sign in on their own phone. You still see all their marks.</p>
+          <button onClick={remove}>Remove login</button>
+        </>
+      ) : code ? (
+        <>
+          <p className="body">Give {learner.first_name} this code. It works once and expires in 7 days.</p>
+          <div className="invitecode">{prettyCode(code)}</div>
+          <button className="primary" onClick={copy}>{copied ? 'Copied' : 'Share invite'}</button>
+          <p className="muted small">They open the app, choose "I'm a learner" and enter the code. Creating a new code cancels this one.</p>
+        </>
+      ) : (
+        <>
+          <p className="body">Let {learner.first_name} add marks and see their own story. You keep full access.</p>
+          <button className="primary" onClick={make}>Invite {learner.first_name}</button>
+        </>
+      )}
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
 export default function Family() {
   const { me, learners, learner, setLearnerId } = useStore();
   return (
@@ -76,6 +129,8 @@ export default function Family() {
         <Link to="/extramurals" className="linkrow"><span>Extramurals and goals</span><span>›</span></Link>
         <Link to="/careers" className="linkrow"><span>Career pointers</span><span>›</span></Link>
       </section>
+
+      <LoginPanel />
 
       <section className="card">
         <h3>Learners</h3>

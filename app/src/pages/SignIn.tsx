@@ -1,8 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { neon } from '../lib/neon';
+import { codeFromUrl, savePendingSignup } from '../lib/join';
+import { Segmented } from '../components/Segmented';
 
 export default function SignIn() {
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const invite = codeFromUrl();
+  const [mode, setMode] = useState<'in' | 'up'>(invite ? 'up' : 'in');
+  const [role, setRole] = useState<'parent' | 'learner'>(invite ? 'learner' : 'parent');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -14,6 +18,7 @@ export default function SignIn() {
     const password = String(f.get('password'));
     setBusy(true);
     setError('');
+    if (mode === 'up') savePendingSignup({ role, code: String(f.get('code') ?? '').toUpperCase() });
     setNotice('');
     try {
       const res =
@@ -41,7 +46,16 @@ export default function SignIn() {
       <h1>My School Journey</h1>
       <p className="muted">The story of your school years, in one place.</p>
       {mode === 'up' && (
-        <label>Your name<input name="name" required autoComplete="name" /></label>
+        <>
+          <Segmented label="Account type" value={role} onChange={setRole}
+                     options={[{ id: 'parent', label: "I'm a parent" }, { id: 'learner', label: "I'm a learner" }]} />
+          <label>Your name<input name="name" required autoComplete="name" /></label>
+          {role === 'learner' && (
+            <label>Invite code from your parent
+              <input name="code" required defaultValue={invite} maxLength={9} autoCapitalize="characters" autoComplete="off" />
+            </label>
+          )}
+        </>
       )}
       <label>Email<input name="email" type="email" required autoComplete="email" /></label>
       <label>Password

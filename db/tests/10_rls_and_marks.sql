@@ -119,7 +119,10 @@ do $$ begin
   assert (select count(*) from learner_guardians where learner_id='aaaaaaaa-0000-0000-0000-000000000001' and guardian_id='Ab3dEf9ghIjK1mNoPqRsTuVwXyZ00001')=1, 'T1 creator not auto guardian';
   raise notice 'T1 ok: creator becomes guardian';
 end $$;
-update learners set user_id=:kid where id='aaaaaaaa-0000-0000-0000-000000000001';
+select create_learner_invite('aaaaaaaa-0000-0000-0000-000000000001') as kidcode \gset
+select set_config('request.jwt.claims', json_build_object('sub', :kid)::text, false);
+select claim_learner_invite(:'kidcode');
+select set_config('request.jwt.claims', json_build_object('sub', :parent)::text, false);
 
 insert into enrolments(id,learner_id,calendar_year,grade) values
  ('e0000000-0000-0000-0000-000000000008','aaaaaaaa-0000-0000-0000-000000000001',2024,8),

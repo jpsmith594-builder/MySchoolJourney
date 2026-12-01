@@ -1,4 +1,5 @@
-export type Learner = { id: string; first_name: string; share_extramurals: boolean };
+export type Learner = { id: string; first_name: string; share_extramurals: boolean; user_id: string | null };
+export type Role = 'parent' | 'learner';
 export type Enrolment = { id: string; calendar_year: number; grade: number; school_name: string | null };
 export type Subject = {
   id: number;

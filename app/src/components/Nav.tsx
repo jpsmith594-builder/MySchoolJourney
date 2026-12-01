@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { useStore } from '../lib/store';
 
 const icon = (d: string[]) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -14,10 +15,14 @@ const items = [
   { to: '/family', label: 'Family', icon: icon(['M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M17 11a2.5 2.5 0 1 0 0-5M16 14.5a5 5 0 0 1 5 5.5']) },
 ];
 
+const meIcon = icon(['M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20a7 7 0 0 1 14 0']);
+
 export function Nav() {
+  const { me } = useStore();
+  const list = me.role === 'learner' ? items.map((i) => (i.to === '/family' ? { ...i, label: 'Me', icon: meIcon } : i)) : items;
   return (
     <nav className="nav" aria-label="Main">
-      {items.map((i) => (
+      {list.map((i) => (
         <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => (isActive ? 'on' : '')}>
           {i.icon}{i.label}
         </NavLink>

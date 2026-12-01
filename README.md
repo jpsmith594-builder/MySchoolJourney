@@ -24,3 +24,7 @@ PGHOST=localhost PGUSER=postgres db/tests/run.sh
 ```
 
 This creates a throwaway database called `journal_test`. Every line should end in `ok`.
+
+
+## Learner logins
+A parent taps **Invite** on the Family screen and shares the code or link. The learner chooses "I'm a learner" when creating an account and enters the code. Learners get the same Journey, Add marks and My story screens plus a **Me** tab (extramural sharing, sign out). Parents keep full access. Apply `db/migrations/20261201000100_learner_invites.sql` to Neon.

@@ -68,6 +68,7 @@ erDiagram
 9. **Learner corrections.** A learner can correct a mark they mistyped. The old and new values and who changed it are recorded and visible to guardians.
 10. **Data minimisation.** Learners have a first name only: no surname, ID number or birth date. Report copies live in a private bucket with a 10 MB limit and PDF and image types only.
 11. **Erasure.** Deleting a learner cascades to every table above, including extra subjects and the change log. Files in storage must be removed through the Storage API, which the app or a scheduled job has to do for that learner's folder.
+12. **Learner logins.** A guardian creates an 8-character invite code (`create_learner_invite`). Only its SHA-256 hash is stored; it works once and expires after 7 days, and a new code cancels older ones. The learner signs up as a learner and claims it (`claim_learner_invite`), which links `learners.user_id` and records a `learner_account` consent for the inviting guardian. `unlink_learner_login` lets a guardian remove the login; the record stays with the family. `learners.user_id`, `created_by` and `profiles.role` cannot be written directly (column-level grants), so nobody can link a login to the wrong learner or switch role.
 
 ## CAPS coverage
 

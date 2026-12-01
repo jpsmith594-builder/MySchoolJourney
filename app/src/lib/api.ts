@@ -1,5 +1,6 @@
 import { neon } from './neon';
-import type { Activity, CareerField, Enrolment, Goal, Learner, Mark, MarkRow, Subject, TermAverage } from './types';
+import { pendingSignup } from './join';
+import type { Role, Activity, CareerField, Enrolment, Goal, Learner, Mark, MarkRow, Subject, TermAverage } from './types';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -7,19 +8,35 @@ function check<T>(res: { data: T | null; error: { message: string } | null }): T
 }
 
 // Profiles are created by the app on first sign-in, as the signed-in user.
-export async function ensureProfile(userId: string, name: string) {
-  const found = check(await neon.from('profiles').select('id').eq('id', userId));
-  if ((found as unknown[]).length === 0) {
-    check(await neon.from('profiles').insert({ id: userId, display_name: name || 'Parent', role: 'parent' }));
-  }
+export async function ensureProfile(userId: string, name: string): Promise<Role> {
+  const found = check(await neon.from('profiles').select('id, role').eq('id', userId)) as { role: Role }[];
+  if (found.length > 0) return found[0].role;
+  // First sign-in: the role chosen on the sign-up form (a learner arrives with an invite code).
+  const role: Role = pendingSignup()?.role === 'learner' ? 'learner' : 'parent';
+  check(await neon.from('profiles').insert({ id: userId, display_name: name || (role === 'learner' ? 'Learner' : 'Parent'), role }));
+  return role;
+}
+
+// Learner logins. The database does the checking; these only call it.
+export async function createInvite(learnerId: string): Promise<string> {
+  return check(await neon.rpc('create_learner_invite', { p_learner: learnerId })) as string;
+}
+export async function claimInvite(code: string): Promise<void> {
+  check(await neon.rpc('claim_learner_invite', { p_code: code }));
+}
+export async function unlinkLogin(learnerId: string): Promise<void> {
+  check(await neon.rpc('unlink_learner_login', { p_learner: learnerId }));
+}
+export async function setShareExtramurals(learnerId: string, share: boolean): Promise<void> {
+  check(await neon.from('learners').update({ share_extramurals: share }).eq('id', learnerId));
 }
 
 export async function listLearners(): Promise<Learner[]> {
-  return check(await neon.from('learners').select('id, first_name, share_extramurals').order('first_name')) as Learner[];
+  return check(await neon.from('learners').select('id, first_name, share_extramurals, user_id').order('first_name')) as Learner[];
 }
 
 export async function getLearner(id: string): Promise<Learner> {
-  return check(await neon.from('learners').select('id, first_name, share_extramurals').eq('id', id).single()) as Learner;
+  return check(await neon.from('learners').select('id, first_name, share_extramurals, user_id').eq('id', id).single()) as Learner;
 }
 
 export async function addLearner(firstName: string, userId: string) {
