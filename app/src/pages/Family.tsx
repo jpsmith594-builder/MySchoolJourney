@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createInvite, unlinkLogin } from '../lib/api';
+import { createInvite, deleteLearner, renameLearner, unlinkLogin } from '../lib/api';
 import { inviteLink, prettyCode } from '../lib/join';
 import { AddLearner } from '../components/AddLearner';
 import { gradeLabel, latestPeriod, mostImproved, pct, pts, ptsText, shortName, termBars } from '../lib/insights';
@@ -53,6 +53,37 @@ function Summary() {
         {questions.map((q) => <p key={q}>{q}</p>)}
       </section>
     </>
+  );
+}
+
+function EditLearner() {
+  const { learner, reloadLearners } = useStore();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState('');
+  if (!learner) return null;
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    try { await renameLearner(learner!.id, String(new FormData(e.currentTarget).get('name'))); setOpen(false); setError(''); await reloadLearners(); }
+    catch (err) { setError((err as Error).message); }
+  }
+  async function remove() {
+    if (!window.confirm(`Delete ${learner!.first_name} and ALL their marks, extramurals and goals? This cannot be undone.`)) return;
+    try { await deleteLearner(learner!.id); setOpen(false); await reloadLearners(); } catch (err) { setError((err as Error).message); }
+  }
+  return (
+    <section className="card">
+      <div className="between"><h3>{learner.first_name}'s profile</h3>
+        <button type="button" className="link" onClick={() => { setOpen(!open); setError(''); }}>{open ? 'Cancel' : 'Edit'}</button></div>
+      {open && (
+        <form className="stack" onSubmit={save}>
+          <label>First name<input name="name" required maxLength={40} defaultValue={learner.first_name} /></label>
+          {error && <p className="error">{error}</p>}
+          <button className="primary">Save</button>
+          <button type="button" className="danger" onClick={remove}>Delete {learner.first_name}</button>
+          <p className="muted small">Deleting removes everything stored for this learner, for good.</p>
+        </form>
+      )}
+    </section>
   );
 }
 
@@ -130,6 +161,7 @@ export default function Family() {
         <Link to="/careers" className="linkrow"><span>Career pointers</span><span>›</span></Link>
       </section>
 
+      <EditLearner />
       <LoginPanel />
 
       <section className="card">

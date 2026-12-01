@@ -27,6 +27,14 @@ export async function claimInvite(code: string): Promise<void> {
 export async function unlinkLogin(learnerId: string): Promise<void> {
   check(await neon.rpc('unlink_learner_login', { p_learner: learnerId }));
 }
+export async function renameLearner(id: string, firstName: string) {
+  const name = firstName.trim();
+  if (!name) throw new Error('Enter a first name.');
+  check(await neon.from('learners').update({ first_name: name }).eq('id', id));
+}
+export async function deleteLearner(id: string) {
+  check(await neon.from('learners').delete().eq('id', id));
+}
 export async function setShareExtramurals(learnerId: string, share: boolean): Promise<void> {
   check(await neon.from('learners').update({ share_extramurals: share }).eq('id', learnerId));
 }
