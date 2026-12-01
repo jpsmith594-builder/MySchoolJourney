@@ -117,3 +117,4 @@ button.link { background: none; border: 0; color: var(--teal-d); text-decoration
 .shrow { display: flex; justify-content: space-between; align-items: center; min-height: 36px; font-size: 13px; border-top: 1px solid #EFEADC; } .padb { padding-bottom: 6px; }
 .linkrow { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-weight: 600; font-size: 14px; } .linkrow + .linkrow { border-top: 1px solid #EFEADC; }
 .invitecode { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 34px; letter-spacing: .08em; color: var(--ink); }
+form.stack { display: flex; flex-direction: column; gap: 10px; }

@@ -62,6 +62,15 @@ export async function addEnrolment(learnerId: string, year: number, grade: numbe
   );
 }
 
+export async function updateEnrolment(id: string, year: number, grade: number, school: string) {
+  if (!Number.isInteger(grade) || grade < 8 || grade > 12) throw new Error('Choose a grade from 8 to 12.');
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new Error('Enter a valid year.');
+  const res = await neon.from('enrolments').update({ calendar_year: year, grade, school_name: school || null }).eq('id', id);
+  if (res.error) {
+    throw new Error(/duplicate|unique/i.test(res.error.message) ? `There is already a school year for ${year}.` : res.error.message);
+  }
+}
+
 export async function termAverages(learnerId: string): Promise<TermAverage[]> {
   return check(
     await neon
